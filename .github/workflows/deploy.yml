@@ -1,57 +1,60 @@
-# 一个简单的 GitHub Pages 部署工作流
 name: 自动化部署
 
 on:
-  # 这个选项可以使你手动在 Action tab 页面触发工作流
   workflow_dispatch:
-  # 仅在推送到默认分支时运行
   push:
     branches: ['master']
 
-
-# 设置 GITHUB_TOKEN 的权限，以允许部署到 GitHub Pages
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
-# 允许一个并发部署
 concurrency:
   group: 'pages'
   cancel-in-progress: true
 
 jobs:
-  # 单次部署的工作描述
+  build:
+    name: 安全检查与构建
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: 检出
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: 设置 Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '24'
+          cache: 'npm'
+      - name: 按锁文件安装依赖
+        run: npm ci
+      - name: 检查依赖安全风险
+        run: npm audit --audit-level=low
+      - name: 运行回归测试
+        run: npm test
+      - name: 构建
+        run: npm run build
+      - name: 上传已验证的构建产物
+        uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3
+        with:
+          path: './dist'
+
   deploy:
+    name: 发布 GitHub Pages
+    needs: build
+    if: github.ref == 'refs/heads/master'
+    permissions:
+      pages: write
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
-      - name: 检出
-        uses: actions/checkout@v4
-      - name: 设置Node
-        uses: actions/setup-node@v4
-        with:
-          node-version: lts/*
-          cache: 'npm'
-      - name: 安装依赖
-        run: npm install
-      - name: 检查主题对比度
-        run: npm run test:theme
-      - name: 检查懒加载资源恢复
-        run: npm run test:chunks
-      - name: 检查 URL 编解码
-        run: npm run test:url
-      - name: 构建
-        run: npm run build
       - name: 设置页面
-        uses: actions/configure-pages@v5
-      - name: 上传制品
-        uses: actions/upload-pages-artifact@v3
-        with:
-          # 上传 dist 文件夹
-          path: './dist'
-      - name: 部署至GitHub Pages
+        uses: actions/configure-pages@983d7736d9b0ae728b81ab479565c72886d7745b # v5
+      - name: 部署至 GitHub Pages
         id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4

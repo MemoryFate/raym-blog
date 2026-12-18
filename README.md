@@ -13,7 +13,7 @@
 | 框架 | Vue 3.4 + Composition API |
 | 路由 | Vue Router 4 (Hash 模式) |
 | UI | Ant Design Vue 4 |
-| 构建 | Vite 5 |
+| 构建 | Vite 6.4 + Vue 插件 5.2 |
 | 加密 | node-forge (AES-GCM) |
 | 二维码 | qrcode |
 | WebSocket | ws |
@@ -45,12 +45,21 @@
 
 ## 快速开始
 
-```bash
-# 安装依赖
-npm install
+使用 Node.js 24（CI 使用的版本）；也支持 Node.js 22.12 及以上的 22.x 版本。
 
-# 启动开发服务器
+```bash
+# 按锁文件安装依赖
+npm ci
+
+# 启动开发服务器，默认仅本机访问
 npm run dev
+
+# 需要局域网调试时显式开启网络监听
+npm run dev -- --host
+
+# 运行全部回归测试及依赖安全审计
+npm test
+npm audit --audit-level=low
 
 # 生产构建
 npm run build
@@ -92,6 +101,8 @@ node src/js/server.js
 
 ## 部署
 
-项目配置了 GitHub Actions 自动部署，推送到 master 分支后自动构建发布。
+项目配置了 GitHub Actions：提交到 master 的 PR 会先执行锁文件安装、依赖安全审计、回归测试和生产构建；推送到 master 分支后通过相同检查再发布 GitHub Pages。
+
+构建任务只有仓库只读权限，Pages 写权限仅用于部署任务。Dependabot 每周检查 npm 依赖与 GitHub Actions 更新。
 
 构建产物部署在 `/raym-blog/` 路径下。
